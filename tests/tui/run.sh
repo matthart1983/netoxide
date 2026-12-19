@@ -20,7 +20,7 @@ mkdir -p "$out"
 if [ "${OX_TUI_KERNEL:-}" = 1 ]; then mode=--keep-service-privileges; else mode=--dry-run; fi
 inside=${OX_TUI_INSIDE:-$here/walk.sh}
 work=$(mktemp -d)
-(cd "$repo" && cargo build -q -p oxd -p ox-cli -p netoxide-tui)
+(cd "$repo" && cargo build -q -p netoxide -p netoxide-cli -p netoxide-tui)
 cat >"$work/inside.sh" <<INSIDE
 set -eu
 ip link set lo up

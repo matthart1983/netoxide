@@ -1,11 +1,17 @@
 [package]
-name = "ox-setup"
+name = "netoxide-setup"
 description = "Guided setup and plain-language actions that write ordinary Netoxide config"
 version.workspace = true
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories = ["network-programming"]
+
+[lib]
+name = "ox_setup"
 
 [dependencies]
 ipnet.workspace = true

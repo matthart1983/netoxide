@@ -1,11 +1,17 @@
 [package]
-name = "ox-schema"
+name = "netoxide-schema"
 description = "Typed Netoxide config: parsing, validation and JSON Schema"
 version.workspace = true
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories = ["network-programming"]
+
+[lib]
+name = "ox_schema"
 
 [dependencies]
 ipnet.workspace = true

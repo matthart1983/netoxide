@@ -84,6 +84,8 @@ sudo dnf install ./netoxide-*.x86_64.rpm     # Fedora, RHEL 9 and its rebuilds
 
 Installing starts the daemon. Run `ox status` for the setup code, then open `https://<the box>:8443/` in a browser. On other distributions, unpack the release archive and run `sudo sh dist/install.sh --packages`. Use a dedicated lab machine or VM with console access: Netoxide manages its network interfaces and firewall. The installation guide covers existing network-manager conflicts and removal.
 
+With Rust installed, `cargo install netoxide netoxide-cli netoxide-tui` builds the programs from crates.io; the installation guide covers the service.
+
 [Installation guide](dist/README.md) · [Proxmox guide](docs/proxmox.md) · [Recovery](docs/recovery.md)
 
 ## Development
