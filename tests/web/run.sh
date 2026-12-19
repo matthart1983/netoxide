@@ -19,7 +19,7 @@ out=${1:-$(mktemp -d)}
 if [ "${BROWSER:-chrome}" = chrome ]; then browser_args=--no-sandbox; else browser_args=; fi
 if [ "${OX_WEB_KERNEL:-}" = 1 ]; then mode=--keep-service-privileges; else mode=--dry-run; fi
 work=$(mktemp -d)
-[ -x "$repo/target/debug/oxd" ] || (cd "$repo" && cargo build -p oxd)
+[ -x "$repo/target/debug/oxd" ] || (cd "$repo" && cargo build -p netoxide)
 cat >"$work/inside.sh" <<INSIDE
 set -eu
 ip link set lo up

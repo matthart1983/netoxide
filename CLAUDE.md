@@ -173,7 +173,7 @@ as a page to capture in a browser. The web pictures are browser captures of a `-
 with `examples/branch.toml` and `examples/branch-candidate.toml`. Retake them
 when a screen changes.
 
-The version is set once, in the workspace `Cargo.toml`. 0.1.0 and 0.1.1 were tagged on 15 Nov 2026 as previews. `docs/releasing.md` has the checklist and the
+The version is set in the workspace `Cargo.toml`: in `[workspace.package]` and in each path entry under `[workspace.dependencies]`. 0.1.0 was tagged on 15 Nov 2026 and 0.1.1 on 20 Dec 2026, as previews; 0.1.1 is also on crates.io. Cargo package names start with `netoxide` (`crates/oxd` is package `netoxide`, `crates/ox-cli` is `netoxide-cli`, `crates/ox-<name>` is `netoxide-<name>`) while program and library names stay `oxd`, `ox`, `ox_<name>`; use the package name with `-p`. `docs/releasing.md` has the checklist and the
 remaining steps.
 `.github/workflows/release.yml` builds a draft release from a `v*` tag. Do not
 tag or publish; that is the maintainer's step.
@@ -262,7 +262,7 @@ Rules for work on the API and the web UI:
 - To look at the web UI, run `oxd --dry-run --listen-http 127.0.0.1:8098` with a scratch state directory and open it in a browser. `--dry-run` loads nothing into the kernel.
 
 `crates/ox-cli/tests/remote.rs` runs the `oxd` binary that sits beside `ox` in
-`target/`. `cargo test -p ox-cli` does not rebuild it, so run `cargo build
+`target/`. `cargo test -p netoxide-cli` does not rebuild it, so run `cargo build
 --workspace` first or use `cargo test --workspace`, or the test runs a stale
 daemon.
 
@@ -273,7 +273,7 @@ cargo fmt --all && cargo clippy --workspace --all-targets && cargo test --worksp
 ```
 
 If the config types change, regenerate the published schema with
-`cargo run -p ox-cli -- schema > schema/netoxide-config-1.schema.json`.
+`cargo run -p netoxide-cli -- schema > schema/netoxide-config-1.schema.json`.
 
 To run the daemon by hand without touching the host, start it under
 `unshare -Urn` as the README shows. For DNS and DHCP in a namespace, add

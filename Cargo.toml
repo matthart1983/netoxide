@@ -7,19 +7,22 @@ version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-publish = false
+repository = "https://github.com/matthart1983/netoxide"
+homepage = "https://github.com/matthart1983/netoxide"
+keywords = ["firewall", "router", "nftables", "networking", "linux"]
+categories = ["network-programming", "command-line-utilities"]
 
 [workspace.dependencies]
-ox-schema = { path = "crates/ox-schema" }
-ox-nft = { path = "crates/ox-nft" }
-ox-explain = { path = "crates/ox-explain" }
-ox-plan = { path = "crates/ox-plan" }
-ox-store = { path = "crates/ox-store" }
-ox-client = { path = "crates/ox-client" }
-ox-setup = { path = "crates/ox-setup" }
-ox-services = { path = "crates/ox-services" }
+ox-schema = { path = "crates/ox-schema", package = "netoxide-schema", version = "0.1.1" }
+ox-nft = { path = "crates/ox-nft", package = "netoxide-nft", version = "0.1.1" }
+ox-explain = { path = "crates/ox-explain", package = "netoxide-explain", version = "0.1.1" }
+ox-plan = { path = "crates/ox-plan", package = "netoxide-plan", version = "0.1.1" }
+ox-store = { path = "crates/ox-store", package = "netoxide-store", version = "0.1.1" }
+ox-client = { path = "crates/ox-client", package = "netoxide-client", version = "0.1.1" }
+ox-setup = { path = "crates/ox-setup", package = "netoxide-setup", version = "0.1.1" }
+ox-services = { path = "crates/ox-services", package = "netoxide-services", version = "0.1.1" }
 nix = { version = "0.31", default-features = false, features = ["net"] }
-ox-import = { path = "crates/ox-import" }
+ox-import = { path = "crates/ox-import", package = "netoxide-import", version = "0.1.1" }
 roxmltree = "0.21"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
 sha2 = "0.11"

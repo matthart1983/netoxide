@@ -174,7 +174,7 @@ fn wrong_schema_version_is_refused() {
 }
 
 /// `schema/netoxide-config-1.schema.json` is the published schema. Regenerate
-/// it with `cargo run -p ox-cli -- schema` when the config types change.
+/// it with `cargo run -p netoxide-cli -- schema` when the config types change.
 #[test]
 fn the_published_schema_is_current() {
     let published: serde_json::Value = serde_json::from_str(include_str!(

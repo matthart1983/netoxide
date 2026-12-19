@@ -36,7 +36,7 @@ unshare -Urn ./target/debug/oxd --state-dir /tmp/ox-state --socket /tmp/oxd.sock
 - A new API route takes a `Caller` and checks what the caller may do before anything else. A route that changes the config also checks the caller's sections.
 - No performance claims in code comments or docs. There are no measurements to back them.
 - Run `cargo deny check` when you change dependencies.
-- If the config types change, regenerate the schema: `cargo run -p ox-cli -- schema > schema/netoxide-config-1.schema.json`.
+- If the config types change, regenerate the schema: `cargo run -p netoxide-cli -- schema > schema/netoxide-config-1.schema.json`.
 
 [docs/architecture.md](docs/architecture.md) describes the crates and the design rules.
 

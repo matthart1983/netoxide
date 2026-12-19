@@ -38,6 +38,19 @@ CI installs both packages in clean containers of Debian 12 and 13, Ubuntu
 distribution's own `nft`, and removes them. Nobody has installed one on
 hardware yet.
 
+## Install from crates.io
+
+With Rust 1.88 or later and a C compiler:
+
+```sh
+cargo install netoxide netoxide-cli netoxide-tui
+```
+
+That builds `oxd`, `ox` and `netoxide-tui` into `~/.cargo/bin`. It installs the
+programs only: no service, example configs or JSON Schema. To run the daemon as
+a service, copy `oxd` and `ox` to `/usr/bin` and follow the steps by hand below,
+with the files from a release archive or a checkout of the repository.
+
 ## Install with the script
 
 On any other systemd distribution, from an unpacked release archive or from a
