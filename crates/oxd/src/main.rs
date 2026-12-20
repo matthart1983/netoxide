@@ -28,7 +28,7 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::ExitCode,
-    sync::{Arc, Mutex},
+    sync::{Arc, LockResult, Mutex, MutexGuard, TryLockError},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -350,7 +350,45 @@ fn notify_ready() {
     }
 }
 
-pub type Shared = Arc<Mutex<Engine<Box<dyn Applier>>>>;
+/// The engine, shared by the API, the commit-confirm clock and the live view.
+#[derive(Clone)]
+pub struct Shared(Arc<Mutex<Engine<Box<dyn Applier>>>>);
+
+impl Shared {
+    fn new(engine: Engine<Box<dyn Applier>>) -> Shared {
+        Shared(Arc::new(Mutex::new(engine)))
+    }
+
+    /// Locks the engine. A commit holds this lock while `block_on` waits for
+    /// netlink work, and that work runs on the runtime's worker threads, so
+    /// waiting here never keeps a worker (see `lock_off_worker`).
+    pub fn lock(&self) -> LockResult<MutexGuard<'_, Engine<Box<dyn Applier>>>> {
+        lock_off_worker(&self.0)
+    }
+}
+
+/// Locks `m`. If it is held, gives the runtime worker this task is on to
+/// another thread before waiting. A task that waited on its worker would
+/// take that worker away from whatever the holder is waiting for; once every
+/// worker waited, nothing could move again. With one CPU there is one
+/// worker, and the commit-confirm clock waiting out a commit was enough.
+fn lock_off_worker<T>(m: &Mutex<T>) -> LockResult<MutexGuard<'_, T>> {
+    match m.try_lock() {
+        Ok(guard) => Ok(guard),
+        Err(TryLockError::Poisoned(e)) => Err(e),
+        Err(TryLockError::WouldBlock) => {
+            // `block_in_place` refuses a single-threaded runtime, which only
+            // tests use and which has no worker to give away.
+            let can_hand_off = tokio::runtime::Handle::try_current()
+                .is_ok_and(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread);
+            if can_hand_off {
+                tokio::task::block_in_place(|| m.lock())
+            } else {
+                m.lock()
+            }
+        }
+    }
+}
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -481,7 +519,7 @@ async fn serve(args: Args) -> Result<(), String> {
     };
     let engine = Engine::open_with(&args.state_dir, applier, baseline, now())
         .map_err(|e| format!("{}: {e}", args.state_dir.display()))?;
-    let shared: Shared = Arc::new(Mutex::new(engine));
+    let shared = Shared::new(engine);
     let leases = args.state_dir.join("services").join("dnsmasq.leases");
 
     // A socket file left by a previous run would make bind fail.
@@ -683,5 +721,59 @@ fn main() -> ExitCode {
             eprintln!("oxd: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A commit holds the engine lock while `block_on` waits for a task on
+    /// the runtime. With one worker, a second task waiting for the lock (the
+    /// commit-confirm clock, in the daemon) used to keep that worker, and the
+    /// commit never finished.
+    #[test]
+    fn waiting_for_the_lock_leaves_the_worker_to_the_holder() {
+        let (done, outcome) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap();
+            let lock = Arc::new(Mutex::new(()));
+            let answer = runtime.block_on(async move {
+                tokio::spawn(async move {
+                    let (waiting, waiter_started) = std::sync::mpsc::channel();
+                    let (waiter, answer) = {
+                        let _held = lock_off_worker(&lock).unwrap();
+                        let other = lock.clone();
+                        let waiter = tokio::spawn(async move {
+                            waiting.send(()).unwrap();
+                            drop(lock_off_worker(&other));
+                        });
+                        let answer = block_on(async move {
+                            // Let the waiter reach the lock first.
+                            while waiter_started.try_recv().is_err() {
+                                tokio::task::yield_now().await;
+                            }
+                            std::thread::sleep(Duration::from_millis(50));
+                            tokio::spawn(async { 7 }).await.unwrap()
+                        });
+                        (waiter, answer)
+                    };
+                    waiter.await.unwrap();
+                    answer
+                })
+                .await
+                .unwrap()
+            });
+            let _ = done.send(answer);
+        });
+        assert_eq!(
+            outcome.recv_timeout(Duration::from_secs(20)),
+            Ok(7),
+            "the holder of the lock never got a worker back"
+        );
     }
 }

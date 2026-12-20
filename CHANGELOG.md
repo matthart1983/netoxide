@@ -2,6 +2,12 @@
 
 Releases are listed newest first. Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change the config schema, the API or the command line; each such change is listed under "Changed" with what to do about it.
 
+## Unreleased
+
+### Fixed
+
+- **A commit could hang the daemon for good.** A commit holds the engine lock while it waits for netlink work on the daemon's worker threads, and a request or the commit-confirm clock waited for that lock on a worker. Once every worker was waiting, nothing moved again: the daemon stopped answering `ox` and ignored SIGTERM. One CPU means one worker, so the clock firing during a commit was enough. With more CPUs it took one waiting request per worker. A task that has to wait for the lock now gives its worker up first.
+
 ## 0.1.1 (20 December 2026)
 
 ### Added
