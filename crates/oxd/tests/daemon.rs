@@ -96,9 +96,29 @@ impl Daemon {
 }
 
 impl Drop for Daemon {
+    /// Kills the daemon, as a crash would, then the dnsmasq it leaves
+    /// running. Under systemd that goes with the unit's cgroup; here it
+    /// would hold the namespace and outlive the test run.
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        let services = self.dir.join("state").join("services");
+        let Some(pid) = std::fs::read_to_string(services.join("dnsmasq.pid"))
+            .ok()
+            .and_then(|t| t.trim().parse::<i32>().ok())
+        else {
+            return;
+        };
+        // Only if that pid still is this daemon's dnsmasq: tests run side by
+        // side, each with its own.
+        let ours = format!("--conf-file={}", services.join("dnsmasq.conf").display());
+        let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+        if cmdline.split(|&b| b == 0).any(|arg| arg == ours.as_bytes()) {
+            let _ = nix::sys::signal::kill(
+                nix::unistd::Pid::from_raw(pid),
+                nix::sys::signal::Signal::SIGKILL,
+            );
+        }
     }
 }
 
