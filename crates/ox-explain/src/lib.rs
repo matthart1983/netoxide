@@ -9,6 +9,10 @@
 //! Routing is limited to what the config states: the box's own addresses,
 //! the networks on its interfaces, and the default route. Static and dynamic
 //! routes are not in schema 1, so a destination behind one shows "no route".
+//!
+//! A packet has no ICMP type here. The ruleset always accepts IPv6 neighbour
+//! discovery to and from the box, so an ICMPv6 answer there is about every
+//! other type, such as ping, and a step says so.
 
 use std::{fmt, net::IpAddr};
 
@@ -330,7 +334,17 @@ pub fn explain(rs: &Ruleset, p: &Packet) -> Result<Explanation, ExplainError> {
         );
         return Ok(t.end(Verdict::Accept, None));
     }
-    let Some(chain) = rs.chain(from_zone, to_zone) else {
+    let chain = rs.chain(from_zone, to_zone);
+    // The rules accept neighbour discovery ahead of any policy. Where the box
+    // sends to a zone with no policy, everything is allowed anyway.
+    if p.l4 == L4::Icmpv6 && (to_zone == SELF_ZONE || (from_self && chain.is_some())) {
+        t.step(
+            "note",
+            "neighbour discovery is always accepted",
+            "IPv6 needs it, so no policy decides it; this answer is for other ICMPv6, such as ping",
+        );
+    }
+    let Some(chain) = chain else {
         if from_self {
             // Traffic the box sends is only filtered where a policy says so.
             t.step(
@@ -619,6 +633,46 @@ mod tests {
         // The box talking to itself is never filtered.
         let local = packet("10.20.0.1", "10.20.0.1", L4::Tcp, Some(22), "self");
         assert_eq!(run(&filtered, &local).verdict, Verdict::Accept);
+    }
+
+    /// The rules accept neighbour discovery whatever the policy says, so an
+    /// ICMPv6 answer has to say it is about the other types.
+    #[test]
+    fn an_icmpv6_answer_says_neighbour_discovery_is_accepted() {
+        let noted = |e: &Explanation| e.steps.iter().any(|s| s.label == "note");
+        // No policy from wan to the box: ping is dropped, discovery is not.
+        let at_box = packet("fe80::5", "2001:db8:4a00::1", L4::Icmpv6, None, "wan0");
+        let e = run(BRANCH, &at_box);
+        assert_eq!(e.verdict, Verdict::Drop);
+        assert!(noted(&e));
+
+        // Other protocols, and traffic that crosses the box, have no exception.
+        let tcp = packet("fe80::5", "2001:db8:4a00::1", L4::Tcp, Some(22), "wan0");
+        assert!(!noted(&run(BRANCH, &tcp)));
+        let v4 = packet("198.51.100.7", "203.0.113.10", L4::Icmp, None, "wan0");
+        assert!(!noted(&run(BRANCH, &v4)));
+        let across = packet(
+            "2001:db8:4a00:1::33",
+            "2001:db8:ffff::9",
+            L4::Icmpv6,
+            None,
+            "lan0.20",
+        );
+        assert!(!noted(&run(BRANCH, &across)));
+
+        // What the box sends has the exception only where a policy filters it.
+        let sent = packet(
+            "2001:db8:4a00::1",
+            "2001:db8:ffff::9",
+            L4::Icmpv6,
+            None,
+            "self",
+        );
+        assert!(!noted(&run(BRANCH, &sent)));
+        let filtered = format!("{BRANCH}\n[[policy]]\nfrom = \"self\"\nto = \"wan\"\n");
+        let e = run(&filtered, &sent);
+        assert_eq!(e.verdict, Verdict::Drop);
+        assert!(noted(&e));
     }
 
     #[test]

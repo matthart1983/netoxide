@@ -7,6 +7,8 @@ Releases are listed newest first. Versions follow [semantic versioning](https://
 ### Fixed
 
 - **A commit could hang the daemon for good.** A commit holds the engine lock while it waits for netlink work on the daemon's worker threads, and a request or the commit-confirm clock waited for that lock on a worker. Once every worker was waiting, nothing moved again: the daemon stopped answering `ox` and ignored SIGTERM. One CPU means one worker, so the clock firing during a commit was enough. With more CPUs it took one waiting request per worker. A task that has to wait for the lock now gives its worker up first.
+- **`icmp` and `icmpv6` keep to their own IP family.** A rule for either one with no addresses also matched that protocol number inside the other family. `icmp` is now IPv4 only and `icmpv6` IPv6 only. No real traffic changes: connection tracking already drops such packets as invalid.
+- **`ox explain` on ICMPv6 to the box says what it leaves out.** The rules always accept IPv6 neighbour discovery, and explain answered DROP without mentioning it. The exception is now in [docs/config.md](docs/config.md) too.
 
 ## 0.1.1 (20 December 2026)
 

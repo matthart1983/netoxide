@@ -529,3 +529,41 @@ fn skip(why: &str) {
     );
     eprintln!("skipped: {why}");
 }
+
+/// Protocol 1 can be carried in IPv6 and protocol 58 in IPv4. A rule for
+/// `icmp` or `icmpv6` with no addresses must not match those.
+#[test]
+fn icmp_rules_without_addresses_keep_to_their_own_family() {
+    let router = include_str!("../../../examples/router.toml");
+    let rs = compile(&Config::from_toml(router).unwrap()).unwrap();
+    let (json, _) = render(&rs);
+    let mut seen = vec![];
+    for cmd in json["nftables"].as_array().unwrap() {
+        let rule = &cmd["add"]["rule"];
+        let Some(exprs) = rule["expr"].as_array() else {
+            continue;
+        };
+        let right = |key: &str| {
+            exprs
+                .iter()
+                .find(|e| e["match"]["left"]["meta"]["key"] == key)
+                .and_then(|e| e["match"]["right"].as_str())
+        };
+        if let Some(proto @ ("icmp" | "ipv6-icmp")) = right("l4proto") {
+            // `nft` drops the family from its listing when it comes first.
+            assert_eq!(exprs[0]["match"]["left"]["meta"]["key"], "l4proto");
+            seen.push((proto.to_string(), right("nfproto").map(str::to_string)));
+        }
+    }
+    seen.sort();
+    seen.dedup();
+    let want = |p: &str, f: &str| (p.to_string(), Some(f.to_string()));
+    assert_eq!(seen, [want("icmp", "ipv4"), want("ipv6-icmp", "ipv6")]);
+
+    let rule = &rs.chain("lan", "self").unwrap().rules[0];
+    let (v4, v6) = (ip("192.168.10.5"), ip("2001:db8:2::5"));
+    assert!(rule.matches(v4, v4, L4::Icmp, None));
+    assert!(rule.matches(v6, v6, L4::Icmpv6, None));
+    assert!(!rule.matches(v6, v6, L4::Icmp, None));
+    assert!(!rule.matches(v4, v4, L4::Icmpv6, None));
+}
