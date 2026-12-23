@@ -554,8 +554,22 @@ fn filter_rule(out: &mut Out, chain: &str, rule: &CRule) {
                     json!(s),
                 ));
             }
-            SvcKind::Icmp => expr.push(eq(meta("l4proto"), json!("icmp"))),
-            SvcKind::Icmpv6 => expr.push(eq(meta("l4proto"), json!("ipv6-icmp"))),
+            // A rule with no addresses names no family, and either protocol
+            // number can be carried by either family. Tie each to its own.
+            // The family goes second: `nft` leaves it out of its listing when
+            // it comes first, so `ox kernel` and a saved ruleset would lose it.
+            SvcKind::Icmp => {
+                expr.push(eq(meta("l4proto"), json!("icmp")));
+                if family.is_none() {
+                    expr.push(eq(meta("nfproto"), json!("ipv4")));
+                }
+            }
+            SvcKind::Icmpv6 => {
+                expr.push(eq(meta("l4proto"), json!("ipv6-icmp")));
+                if family.is_none() {
+                    expr.push(eq(meta("nfproto"), json!("ipv6")));
+                }
+            }
         }
         expr.push(counter());
         if rule.log {

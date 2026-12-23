@@ -88,7 +88,8 @@ How to read it:
 
 - **Zones** group interfaces. Rules are written between two zones, never on one interface. `to = "self"` is traffic addressed to the box.
 - **A zone pair with no policy is dropped.** So is anything that matches no rule in its pair, and that drop is logged unless `log_default = false`.
-- **Sources and destinations** are `"any"`, `"@group"`, a network in CIDR form, or one address. **Services** are `"any"`, a name from `[services]`, or `tcp/443`, `udp/137-138`, `icmp`, `icmpv6`.
+- **Sources and destinations** are `"any"`, `"@group"`, a network in CIDR form, or one address. **Services** are `"any"`, a name from `[services]`, or `tcp/443`, `udp/137-138`, `icmp`, `icmpv6`. `icmp` matches IPv4 only and `icmpv6` matches IPv6 only.
+- **IPv6 neighbour discovery is always accepted to and from the box**, on every interface and with no rule. It is ICMPv6 types 133 to 136 (router and neighbour solicitation and advertisement), and IPv6 stops working without it. It is not forwarded between zones unless a rule allows it.
 - **A port forward only rewrites the destination.** The packet still has to pass the filter rule named in `rule`, so there is no hidden pass rule.
 - **Rule IDs are stable.** They appear in logs, in `ox explain` and in the kernel as the rule's comment.
 
@@ -215,7 +216,7 @@ verdict  DROP
 the candidate changes this packet: ACCEPT → DROP
 ```
 
-Explain evaluates the same resolved ruleset that gets rendered for the kernel, so the two cannot disagree about addresses and ports. It treats the packet as the first of a new connection. It does not read live kernel state, and it knows only the routes the config states: interface networks and the default route.
+Explain evaluates the same resolved ruleset that gets rendered for the kernel, so the two cannot disagree about addresses and ports. A question has no ICMP type, so an ICMPv6 answer for the box itself is about types other than neighbour discovery, and it says so. It treats the packet as the first of a new connection. It does not read live kernel state, and it knows only the routes the config states: interface networks and the default route.
 
 ## Import from pfSense
 

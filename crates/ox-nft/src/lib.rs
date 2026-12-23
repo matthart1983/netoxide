@@ -422,7 +422,15 @@ impl CRule {
     /// True when this rule matches the packet. This is the same test the
     /// rendered nftables rules perform.
     pub fn matches(&self, src: IpAddr, dst: IpAddr, l4: L4, dport: Option<u16>) -> bool {
-        self.src.matches(src) && self.dst.matches(dst) && self.svc.matches(l4, dport)
+        // `icmp` is IPv4 only and `icmpv6` is IPv6 only. "Any" service is any
+        // protocol number in either family.
+        let family_ok = self.svc.any
+            || match l4 {
+                L4::Icmp => src.is_ipv4(),
+                L4::Icmpv6 => src.is_ipv6(),
+                L4::Tcp | L4::Udp => true,
+            };
+        family_ok && self.src.matches(src) && self.dst.matches(dst) && self.svc.matches(l4, dport)
     }
 }
 
